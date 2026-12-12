@@ -112,6 +112,51 @@
     .panel { animation: appear .7s ease both; }
     @keyframes appear { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
   }
+
+  .music-block {
+    margin:24px 0 10px;
+    border:1px solid var(--line);
+    background:#08090c;
+    padding:16px;
+  }
+  .music-heading {
+    color:var(--muted); font-size:9px; letter-spacing:.08em;
+    text-transform:uppercase; margin-bottom:16px;
+  }
+  .track-info { display:flex; justify-content:space-between; gap:12px; align-items:center; }
+  .track-name { font-size:11px; line-height:1.8; overflow-wrap:anywhere; }
+  .track-artist { color:var(--muted); font-size:9px; margin-top:5px; }
+  .music-time {
+    display:flex; justify-content:space-between; color:var(--muted);
+    font-size:8px; margin:12px 0 6px;
+  }
+  .music-progress, .music-volume {
+    width:100%; accent-color:#f2f2f2; cursor:pointer;
+  }
+  .music-controls {
+    display:flex; align-items:center; justify-content:center; gap:18px; margin:13px 0;
+  }
+  .music-controls button, .music-extra button {
+    border:1px solid var(--line); background:#0d0e11; color:var(--text);
+    font:inherit; cursor:pointer; padding:10px 12px; font-size:10px;
+  }
+  .music-controls button:hover, .music-extra button:hover,
+  .music-controls button:focus-visible, .music-extra button:focus-visible {
+    border-color:#777; outline:none;
+  }
+  .music-controls .play-button { min-width:76px; }
+  .music-extra {
+    display:flex; align-items:center; justify-content:space-between;
+    gap:14px; color:var(--muted); font-size:8px; margin-top:12px;
+  }
+  .music-extra label { display:flex; align-items:center; gap:8px; flex:1; }
+  .music-extra .music-volume { max-width:100px; }
+  .music-status { color:var(--muted); font-size:8px; min-height:12px; margin-top:10px; }
+  @media(max-width:480px) {
+    .music-block { padding:14px; }
+    .music-extra { flex-wrap:wrap; }
+  }
+
 </style>
 </head>
 <body>
@@ -150,6 +195,34 @@
     <div class="row"><div class="key">04 / Age</div><div class="value">1?</div></div>
     <div class="row"><div class="key">05 / Favorite game</div><div class="value">no</div></div>
     <div class="row"><div class="key">06 / Favorite music</div><div class="value">Analog Angel, ONDA Andar</div></div>
+
+    <section class="music-block" aria-label="I listen most often music player">
+      <div class="music-heading">I listen most often</div>
+      <div class="track-info">
+        <div>
+          <div class="track-name" id="trackName">Analog Angels</div>
+          <div class="track-artist">ONDA ANDAR</div>
+        </div>
+        <span aria-hidden="true">♫</span>
+      </div>
+      <audio id="musicAudio" preload="metadata"></audio>
+      <div class="music-time">
+        <span id="currentTime">0:00</span>
+        <span id="duration">0:00</span>
+      </div>
+      <input class="music-progress" id="musicProgress" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek through track">
+      <div class="music-controls">
+        <button type="button" id="previousTrack" aria-label="Previous track">|◀</button>
+        <button type="button" class="play-button" id="togglePlay" aria-label="Play">▶ PLAY</button>
+        <button type="button" id="nextTrack" aria-label="Next track">▶|</button>
+      </div>
+      <div class="music-extra">
+        <button type="button" id="toggleLoop" aria-pressed="false">LOOP: OFF</button>
+        <label>VOL <input class="music-volume" id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume"></label>
+      </div>
+      <div class="music-status" id="musicStatus" aria-live="polite">press play to listen</div>
+    </section>
+
 
     <footer>
       <span>© genamint</span>
@@ -202,6 +275,110 @@
   show(0);
   if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches) start();
 })();
+</script>
+<script>
+
+(function(){
+  var audio = document.getElementById('musicAudio');
+  if (!audio) return;
+  var tracks = [
+    { title:'Analog Angels', src:'music/analog-angels.mp3' },
+    { title:'cachalot', src:'music/cachalot.mp3' },
+    { title:'red weather', src:'music/red-weather.mp3' }
+  ];
+  var index = 0;
+  var name = document.getElementById('trackName');
+  var play = document.getElementById('togglePlay');
+  var prev = document.getElementById('previousTrack');
+  var next = document.getElementById('nextTrack');
+  var progress = document.getElementById('musicProgress');
+  var current = document.getElementById('currentTime');
+  var duration = document.getElementById('duration');
+  var volume = document.getElementById('musicVolume');
+  var loop = document.getElementById('toggleLoop');
+  var status = document.getElementById('musicStatus');
+
+  function timeText(value) {
+    if (!isFinite(value)) return '0:00';
+    var m = Math.floor(value / 60);
+    var s = Math.floor(value % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function loadTrack(autoplay) {
+    audio.src = tracks[index].src;
+    name.textContent = tracks[index].title;
+    progress.value = 0;
+    current.textContent = '0:00';
+    duration.textContent = '0:00';
+    if (autoplay) {
+      var result = audio.play();
+      if (result && result.catch) result.catch(function(){
+        status.textContent = 'press play to listen';
+      });
+    } else {
+      audio.pause();
+      play.textContent = '▶ PLAY';
+      play.setAttribute('aria-label', 'Play');
+      status.textContent = 'press play to listen';
+    }
+  }
+  function changeTrack(step) {
+    index = (index + step + tracks.length) % tracks.length;
+    loadTrack(true);
+  }
+  play.addEventListener('click', function() {
+    if (audio.paused) {
+      if (!audio.src) loadTrack(false);
+      var result = audio.play();
+      if (result && result.catch) result.catch(function(){
+        status.textContent = 'could not play this file';
+      });
+    } else {
+      audio.pause();
+    }
+  });
+  prev.addEventListener('click', function(){ changeTrack(-1); });
+  next.addEventListener('click', function(){ changeTrack(1); });
+  loop.addEventListener('click', function(){
+    audio.loop = !audio.loop;
+    loop.textContent = 'LOOP: ' + (audio.loop ? 'ON' : 'OFF');
+    loop.setAttribute('aria-pressed', String(audio.loop));
+  });
+  volume.addEventListener('input', function(){ audio.volume = Number(volume.value); });
+  audio.volume = Number(volume.value);
+  audio.addEventListener('loadedmetadata', function(){
+    duration.textContent = timeText(audio.duration);
+  });
+  audio.addEventListener('timeupdate', function(){
+    current.textContent = timeText(audio.currentTime);
+    if (isFinite(audio.duration) && audio.duration > 0) {
+      progress.value = Math.round(audio.currentTime / audio.duration * 1000);
+    }
+  });
+  progress.addEventListener('input', function(){
+    if (isFinite(audio.duration) && audio.duration > 0) {
+      audio.currentTime = Number(progress.value) / 1000 * audio.duration;
+    }
+  });
+  audio.addEventListener('play', function(){
+    play.textContent = 'Ⅱ PAUSE';
+    play.setAttribute('aria-label', 'Pause');
+    status.textContent = 'now playing';
+  });
+  audio.addEventListener('pause', function(){
+    play.textContent = '▶ PLAY';
+    play.setAttribute('aria-label', 'Play');
+    if (audio.currentTime > 0 && !audio.ended) status.textContent = 'paused';
+  });
+  audio.addEventListener('ended', function(){
+    if (!audio.loop) changeTrack(1);
+  });
+  audio.addEventListener('error', function(){
+    status.textContent = 'audio file not found — check the music folder';
+  });
+  loadTrack(false);
+})();
+
 </script>
 </body>
 </html>
