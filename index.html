@@ -201,7 +201,7 @@
       <div class="track-info">
         <div>
           <div class="track-name" id="trackName">Analog Angels</div>
-          <div class="track-artist">ONDA ANDAR</div>
+          <div class="track-artist" id="trackArtist">ONDA ANDAR</div>
         </div>
         <span aria-hidden="true">♫</span>
       </div>
@@ -282,12 +282,16 @@
   var audio = document.getElementById('musicAudio');
   if (!audio) return;
   var tracks = [
-    { title:'Analog Angels', src:'music/analog-angels.mp3' },
-    { title:'cachalot', src:'music/cachalot.mp3' },
-    { title:'red weather', src:'music/red-weather.mp3' }
+    { title:'Analog Angels', artist:'ONDA ANDAR', src:'music/analog-angels.mp3' },
+    { title:'cachalot', artist:'ONDA ANDAR', src:'music/cachalot.mp3' },
+    { title:'red weather', artist:'ONDA ANDAR', src:'music/red-weather.mp3' },
+    { title:'like m\u044b', artist:'#keyoo', src:'music/like-my.mp3' },
+    { title:'1tap (slowed)', artist:'Chanelfather', src:'music/1tap-slowed.mp3' },
+    { title:'loser club', artist:'Wifiskeleton', src:'music/loser-club.mp3' }
   ];
   var index = 0;
   var name = document.getElementById('trackName');
+  var artist = document.getElementById('trackArtist');
   var play = document.getElementById('togglePlay');
   var prev = document.getElementById('previousTrack');
   var next = document.getElementById('nextTrack');
@@ -307,6 +311,7 @@
   function loadTrack(autoplay) {
     audio.src = tracks[index].src;
     name.textContent = tracks[index].title;
+    if (artist) artist.textContent = tracks[index].artist;
     progress.value = 0;
     current.textContent = '0:00';
     duration.textContent = '0:00';
